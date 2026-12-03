@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rubup Style</title>                                        <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10131c;color:#f5f6fa;font-family:Arial,sans-serif}
+main{max-width:520px;margin:auto;padding:22px 16px 40px}          h1{font-size:27px;margin:8px 0 4px}.muted{color:#9ba3b8}
+.balance{background:linear-gradient(135deg,#242d49,#49358a);padding:22px;border-radius:20px;margin:20px 0}
+.coins{font-size:34px;font-weight:800;margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{border:0;border-radius:15px;padding:17px 12px;background:#252b3c;color:white;font-size:16px;font-weight:700;cursor:pointer}
+button.primary{background:#7655e8}.wide{width:100%;margin-top:12px}
+.panel{background:#1b2030;border-radius:18px;padding:17px;margin-top:16px}
+.item{padding:10px 0;border-bottom:1px solid #30364a}.item:last-child{border:0}
+#notice{min-height:24px;color:#bbaaff;margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎮 Rubup Style</h1>
+  <div class="muted" id="hello">Загрузка профиля…</div>
+  <section class="balance">
+    <div class="muted">Твой бесплатный баланс</div>                   <div class="coins" id="coins">— 🪙</div>
+    <div class="muted">Монеты нельзя купить, поставить или вывести</div>
+  </section>
+  <div class="grid">
+    <button class="primary" onclick="act('/api/spin')">🎡 Рулетка наград</button>
+    <button onclick="act('/api/case')">📦 Бесплатный кейс</button>
+    <button onclick="act('/api/daily')">🎁 Ежедневный бонус</button>
+    <button onclick="refresh()">👤 Обновить профиль</button>
+  </div>
+  <div id="notice"></div>
+  <section class="panel">
+    <h3>👤 Профиль</h3>
+    <div id="stats" class="muted">Загрузка…</div>
+  </section>
+  <section class="panel">
+    <h3>🎒 Коллекция</h3>
+    <div id="inventory" class="muted">Пока пусто</div>
+  </section>
+  <section class="panel">
+    <h3>🏆 Таблица лидеров</h3>
+    <div id="leaders" class="muted">Загрузка…</div>
+  </section>
+</main>
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+const initData = tg.initData;
+async function api(path, method='GET'){
+  if(!initData){ throw new Error('Открой Mini App через Telegram-бота.'); }
+  const r = await fetch(path,{method,headers:{'X-Telegram-Init-Data':initData}});
+  const data = await r.json();
+  if(!r.ok) throw new Error(data.detail || 'Ошибка запроса');
+  return data;                                                    }
+async function refresh(){                                           try{
+    const d=await api('/api/state');
+    document.getElementById('hello').textContent='Привет, '+d.username+'!';
+    document.getElementById('coins').textContent=d.coins.toLocaleString('ru-RU')+' 🪙';
+    document.getElementById('stats').textContent=`Рулеток: ${d.spins} · Кейсов: ${d.cases}`;
+    document.getElementById('inventory').innerHTML=d.inventory.length
+      ? d.inventory.map(x=>`<div class="item">✨ ${escapeHtml(x.item_name)}</div>`).join('')
+      : 'Пока пусто — забери бесплатную награду!';
+    document.getElementById('leaders').innerHTML=d.leaders.length
+      ? d.leaders.map((x,i)=>`<div class="item">${i+1}. ${escapeHtml(x.username)} — ${x.coins} 🪙</div>`).join('')
+      : 'Пока нет игроков';
+  }catch(e){document.getElementById('notice').textContent=e.message;}
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function act(path){
+  try{
+    const d=await api(path,'POST');
+    document.getElementById('notice').textContent=d.message || (' 🎉 Получено: '+d.reward);
+    await refresh();                                                }catch(e){document.getElementById('notice').textContent=e.message;}                                                               }
+refresh();                                                        </script>
+</body>                                                           </html>
+(rubup-env) root@localhost:~/rubup-style#
