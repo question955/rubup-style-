@@ -163,3 +163,33 @@ def open_case(user=__import__("fastapi").Depends(current_user)):
             (user["user_id"], reward["name"], reward["kind"], now)
         )
     return {"ok": True, "reward": reward["name"]}
+CASE_PRICES = {
+    "обычный": 100,
+    "редкий": 300,
+    "эпический": 700
+}
+
+@app.post("/api/buy-case/{case_type}")
+def buy_case(case_type: str, user=__import__("fastapi").Depends(current_user)):
+    if case_type not in CASE_PRICES:
+        raise HTTPException(400, "Неизвестный кейс")
+
+    price = CASE_PRICES[case_type]
+    now = int(time.time())
+    reward = REWARDS[int.from_bytes(os.urandom(2), "big") % len(REWARDS)]
+
+    with connect() as con:
+        result = con.execute(
+            "UPDATE users SET coins=coins-?, cases=cases+1 WHERE user_id=? AND coins>=?",
+            (price, user["user_id"], price)
+        )
+
+        if result.rowcount == 0:
+            raise HTTPException(400, "Недостаточно монет")
+
+        con.execute(
+            "INSERT INTO inventory(user_id,item_name,item_kind,created_at) VALUES(?,?,?,?)",
+            (user["user_id"], reward["name"], reward["kind"], now)
+        )
+
+    return {"ok": True, "reward": reward["name"]}
